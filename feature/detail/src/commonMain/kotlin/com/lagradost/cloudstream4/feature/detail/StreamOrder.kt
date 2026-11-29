@@ -20,6 +20,17 @@ import kotlin.math.abs
  */
 fun List<StreamLink>.bestFirst(): List<StreamLink> = sortedByDescending { rankOf(it.quality) }
 
+/**
+ * A player's Sources list (`KMP-133`): what the title's search has found, with the link playing put in if the search no
+ * longer lists it, best first ([bestFirst]). Where the search lists the playing stream again, its entry is the one kept,
+ * since a later answer can carry the same stream with more subtitles. The Mac's and the iPad's players both use this.
+ */
+fun playerSourceList(found: List<StreamLink>, playing: StreamLink): List<StreamLink> =
+    (if (found.any { it.isSameStream(playing) }) found else listOf(playing) + found).bestFirst()
+
+/** One stream, as the players test it: a later answer can carry the same stream under new subtitles, so not the whole link. */
+fun StreamLink.isSameStream(other: StreamLink): Boolean = url == other.url && audioUrl == other.audioUrl
+
 /** The Android player's default priority for a link of this quality. Higher plays first. */
 fun rankOf(quality: Int?): Int {
     if (quality == null) return UNKNOWN_RANK
@@ -61,15 +72,12 @@ class StreamQueue(first: StreamLink) {
 
     /** Someone chose [link], or the queue did. */
     fun chosen(link: StreamLink) {
-        if (tried.none { it.isSame(link) }) tried += link
+        if (tried.none { it.isSameStream(link) }) tried += link
     }
 
     /**
      * The best of [found] not yet tried, or null when there is none. A better link that arrived after the one that
      * failed comes first, where the Android player's index would have skipped it.
      */
-    fun next(found: List<StreamLink>): StreamLink? = found.bestFirst().firstOrNull { link -> tried.none { it.isSame(link) } }
-
-    /** The player's own test for one stream: a later answer carries the same stream with more subtitles. */
-    private fun StreamLink.isSame(other: StreamLink) = url == other.url && audioUrl == other.audioUrl
+    fun next(found: List<StreamLink>): StreamLink? = found.bestFirst().firstOrNull { link -> tried.none { it.isSameStream(link) } }
 }

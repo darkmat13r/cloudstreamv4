@@ -9333,6 +9333,27 @@ playback. Mutation: the click no longer hiding, red, then restored. Three frame-
 the picture's middle, where the centre's controls now are; what they measure is unchanged. Renders checked by eye over a
 black and a white picture.
 
+## KMP-133 — One Sources list for the Mac's player and the iPad's · **built 2026-11-29** · the owner's ask
+
+**Status:** built · `:feature:detail` (`StreamOrder.kt`), `desktopApp` (`player/SourcePicker.kt`, `SourceSwitcher.kt`)
+
+The Mac's player (`PlayerSources.links`) and the iPad's (`playerLinks`, in the iPad repo) each built their own Sources
+list: the link playing put in when the search no longer lists it, then best first. Only the sort (`bestFirst`) was
+shared, and the two had already drifted: the Mac takes one stream to be its url and its audio (`isSameStream`), the iPad
+its url alone. No iPad provider sets a separate audio track today, so nothing shows it yet. The owner asked for it to
+be shared.
+
+- `playerSourceList(found, playing)` and `StreamLink.isSameStream` move into common code beside `bestFirst`; the Mac's
+  `PlayerSources` and `SourceSwitcher` use them, behaviour unchanged. `StreamQueue`'s private copy of the same test is
+  the shared one now.
+- The iPad's `playerLinks` keeps its own address check (`BoundedHttp.allowed`) and calls this for the rest, in the
+  iPad repo once its pin moves past this.
+
+**Tests:** `StreamOrderTest` (+3): the playing link kept and everything best first; the search's own entry for the
+playing stream kept, once; other subtitles are the same stream, other audio or another url is not. Mutations, each red
+then restored: the playing link not put in (1 red); no sort (2 red); a stream as its url alone (1 red).
+`PlayerScreenTest` (97) and `SourceSwitcherTest` (10) pass unchanged.
+
 ## KMP-130 — A downloaded file judged as the media gateway judges a stream · **built 2026-11-27** · for the iPad's downloads
 
 **Status:** built · `:media:gateway` (`LocalMediaCheck.kt`, new)

@@ -90,4 +90,27 @@ class StreamOrderTest {
         val found = listOf(first, link("low", 360), link("unknown", 400))
         assertEquals("unknown", queue.next(found)?.label)
     }
+
+    @Test
+    fun `a player's sources, the playing link is kept when the search no longer lists it, and all are best first`() {
+        val playing = link("playing", 720)
+        val found = listOf(link("sd", 480), link("uhd", 2160))
+        assertEquals(listOf("uhd", "playing", "sd"), playerSourceList(found, playing).map { it.label })
+    }
+
+    @Test
+    fun `a player's sources, the search's own entry for the playing stream is the one kept, and it is not listed twice`() {
+        val playing = link("playing", 1080)
+        val again = playing.copy(label = "again")
+        val list = playerSourceList(listOf(link("sd", 480), again), playing)
+        assertEquals(listOf("again", "sd"), list.map { it.label })
+    }
+
+    @Test
+    fun `one stream is its url and its audio, so other subtitles are the same stream and other audio is not`() {
+        val one = link("one", 1080)
+        assertEquals(true, one.isSameStream(one.copy(label = "renamed", subtitles = emptyList())))
+        assertEquals(false, one.isSameStream(one.copy(audioUrl = "https://a/dub.m4a")))
+        assertEquals(false, one.isSameStream(one.copy(url = "https://a/other")))
+    }
 }
