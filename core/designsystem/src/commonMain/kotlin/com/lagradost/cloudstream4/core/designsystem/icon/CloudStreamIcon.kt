@@ -21,6 +21,8 @@ enum class CloudStreamIconSize(val dp: Dp) {
     Medium(20.dp),
     /** Alone in a large control. */
     Large(24.dp),
+    /** The player's centre controls, read from across a room (`KMP-135`). */
+    ExtraLarge(40.dp),
 }
 
 /**

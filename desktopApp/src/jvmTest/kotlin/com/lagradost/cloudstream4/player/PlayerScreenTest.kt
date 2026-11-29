@@ -319,12 +319,15 @@ class PlayerScreenTest {
         return bitmap.asComposeImageBitmap()
     }
 
-    /** First and last lit rows along one column, and columns along one row: the picture's edges, past the HUD. */
+    /**
+     * First and last lit rows along one column, and columns along one row: the picture's edges, past the HUD. The row is
+     * a third of the way down, clear of the centre's controls (`KMP-135`).
+     */
     private fun pictureOnScreen(frame: ImageBitmap, pictureSize: IntSize?, width: Int = 1280, height: Int = 800): IntSize {
         val pixels = Screen(width = width, height = height, frame = frame, pictureSize = pictureSize)
             .settle().toComposeImageBitmap().toPixelMap()
         val lit = { x: Int, y: Int -> pixels[x, y].red > LIT }
-        val across = (0 until width).filter { lit(it, height / 2) }
+        val across = (0 until width).filter { lit(it, height / 3) }
         val column = across.last() - across.size / 8
         val down = (0 until height).filter { lit(column, it) }
         return IntSize(across.size, down.last() - down.first() + 1)
@@ -740,6 +743,51 @@ class PlayerScreenTest {
         screen.idle.elapse()
         assertTrue(screen.pixels()[glass.x.toInt(), glass.y.toInt()] != Color.Black)
         screen.scene.close()
+    }
+
+    @Test
+    fun `KMP-135 seek back, play and seek forward sit in the picture's middle, in that order`() {
+        val screen = Screen()
+        val back = screen.named("Seek back")
+        val play = screen.named("Resume")
+        val forward = screen.named("Seek forward")
+        assertEquals(screen.width / 2f, play.x, 1f)
+        assertEquals(screen.height / 2f, play.y, 1f)
+        assertEquals(play.y, back.y, 1f)
+        assertEquals(play.y, forward.y, 1f)
+        assertTrue(back.x < play.x && play.x < forward.x, "back, play, forward")
+        assertEquals(play.x - back.x, forward.x - play.x, 1f)
+        screen.save("kmp135-centre")
+        screen.click(play)
+        screen.click(forward)
+        screen.click(back)
+        assertEquals(listOf("toggle", "by 10000", "by -10000"), screen.calls.log)
+        screen.scene.close()
+        // For the eye: the glyphs over a white picture.
+        Screen(frame = whiteFrame(1280, 720), pictureSize = IntSize(1280, 720)).apply {
+            save("kmp135-centre-bright")
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `KMP-135 a click where there is no control hides the HUD, paused or playing, and another brings it back`() {
+        for (playing in listOf(false, true)) {
+            val screen = Screen(status = PlayerStatus(playing = playing, buffering = false, positionMillis = 1_000, lengthMillis = 60_000))
+            val glass = Offset(screen.width / 2f - CONTROLS_INSET, screen.transportY - TRANSPORT_ABOVE)
+            fun glassLit() = screen.pixels()[glass.x.toInt(), glass.y.toInt()] != Color.Black
+            val empty = Offset(screen.width / 4f, screen.height / 2f)
+            assertTrue(glassLit(), "the HUD is up at first ($playing)")
+            // The pointer gets there first, as a hand's does; arriving is a move, and a move shows the HUD.
+            screen.scene.sendPointerEvent(PointerEventType.Move, empty)
+            screen.settle()
+            screen.click(empty)
+            assertFalse(glassLit(), "a click on the picture hid it ($playing)")
+            screen.click(empty)
+            assertTrue(glassLit(), "another brought it back ($playing)")
+            assertEquals(emptyList(), screen.calls.log, "and neither touched playback ($playing)")
+            screen.scene.close()
+        }
     }
 
     @Test
@@ -1445,9 +1493,11 @@ class PlayerScreenTest {
             when (fit) {
                 PictureFit.ORIGINAL, PictureFit.FILL_WIDTH -> {
                     assertEquals(false, pixels.isWhite(400, 40), "$fit: a bar above the picture")
-                    assertEquals(true, pixels.isWhite(400, 200), "$fit: the picture")
+                    // Clear of the glow behind the centre's controls (`KMP-135`).
+                    assertEquals(true, pixels.isWhite(40, 300), "$fit: the picture")
                 }
-                PictureFit.FILL_SCREEN -> assertEquals(true, pixels.isWhite(400, 110), "$fit: no bar")
+                // Where a bar would be, at the side, clear of the glow behind the centre's controls (`KMP-135`).
+                PictureFit.FILL_SCREEN -> assertEquals(true, pixels.isWhite(40, 110), "$fit: no bar")
             }
             wide.scene.close()
             val tall = Screen(width = 800, height = 450, frame = whiteFrame(180, 320), pictureSize = IntSize(180, 320), fit = choice)

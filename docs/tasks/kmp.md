@@ -9310,6 +9310,29 @@ The wiring starts real downloads from the page, so it is reviewed on its own.
     - no catch on an unreadable file: that test fails with the service's `IOException`;
     - the cell never filled: the end-to-end test finds no Download on the hovered row.
 
+## KMP-135 — The Mac player's controls in the picture's middle, and a click that hides them · **built 2026-11-29** · the owner's ask
+
+**Status:** built · `desktopApp` (`player/PlayerScreen.kt`), `:core:designsystem` (`CloudStreamIconSize.ExtraLarge`)
+
+The owner asked for the Mac's playback controls to be like the app's: seek back, play or pause, and seek forward in the
+middle of the picture (as Netflix, the Android app and the iPad, `KMP-134`), with a click on empty space hiding all the
+controls and another bringing them back.
+
+- The three leave the bottom row for the picture's middle: bare glyphs (play 40 in an 88 target, the seeks 24 in 64,
+  96 apart), each over a soft dark glow so it reads over a bright picture. The same glyphs as before (Tabler has no
+  numbered ones, and the Seek amount is a setting, so a number would be wrong); the names still carry no number
+  (`KMP-96`). They come and go with the HUD, and are not drawn while nothing plays (failure, or loading with no length).
+- A click where there is no control hides the HUD, paused or playing; another click brings it back and starts the wait
+  again. A pointer move still brings it back, and a failure or an open list still keeps it up. Space, the arrows and the
+  other keys are unchanged.
+- `CloudStreamIconSize.ExtraLarge` (40) is new, on the 4 dp step.
+
+**Tests:** `PlayerScreenTest` (+2): the three sit in the picture's middle in order, evenly spaced, and seek and toggle
+as before; a click on the picture hides the HUD and another brings it back, paused and playing, without touching
+playback. Mutation: the click no longer hiding, red, then restored. Three frame-shape probes and one fit probe moved off
+the picture's middle, where the centre's controls now are; what they measure is unchanged. Renders checked by eye over a
+black and a white picture.
+
 ## KMP-133 — One Sources list for the Mac's player and the iPad's · **built 2026-11-29** · the owner's ask
 
 **Status:** built · `:feature:detail` (`StreamOrder.kt`), `desktopApp` (`player/SourcePicker.kt`, `SourceSwitcher.kt`)

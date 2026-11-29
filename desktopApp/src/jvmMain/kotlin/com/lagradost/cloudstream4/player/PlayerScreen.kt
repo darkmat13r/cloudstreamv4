@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -77,6 +79,7 @@ import com.lagradost.cloudstream4.core.designsystem.desktop.DesktopIconButton
 import com.lagradost.cloudstream4.core.designsystem.desktop.DesktopMotion
 import com.lagradost.cloudstream4.core.designsystem.desktop.DesktopButton
 import com.lagradost.cloudstream4.core.designsystem.icon.CloudStreamIcons
+import com.lagradost.cloudstream4.core.designsystem.icon.CloudStreamIconSize
 import com.lagradost.cloudstream4.core.strings.generated.resources.Res
 import com.lagradost.cloudstream4.core.strings.generated.resources.audio_tracks
 import com.lagradost.cloudstream4.core.strings.generated.resources.error_loading_links_toast
@@ -486,6 +489,23 @@ internal fun PlayerContent(
             bottomInset = bottomInset,
             fit = fit.current,
         )
+        // `KMP-135`, the owner's ask: a click where there is no control hides the controls, and another brings them
+        // back, as a tap does on the iPad. Under the HUD, so its controls take their own clicks; the pointer still
+        // brings the HUD back when it moves. A failure or an open list keeps it up.
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = {
+                        if (hudVisible) {
+                            hudVisible = false
+                        } else {
+                            hudVisible = true
+                            lastActivity++
+                        }
+                    },
+                )
+            },
+        )
         // Not over the list: the row it came from is saying the same thing.
         if (!listOpen) SubtitleNotice(selection, bottomInset)
         // Nor this: the list's failed row says it too.
@@ -739,6 +759,57 @@ internal fun Hud(
 ) {
     val colors = CloudStreamTheme.colors
     BoxWithConstraints(Modifier.fillMaxSize().padding(end = endInset)) {
+        // `KMP-135`, the owner's ask: seek back, play or pause, and seek forward in the picture's middle, as the Android
+        // and iPad players have them. They come and go with the rest of the HUD; nothing to play, none of them.
+        if (!status.failed && !(status.buffering && status.lengthMillis == 0L)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(PlayerScreenDefaults.CentreGap),
+                modifier = Modifier.align(Alignment.Center),
+            ) {
+                // Bare glyphs, as the owner's reference has them; a soft dark glow behind each keeps it readable over a
+                // bright picture, where the centre has no scrim of its own.
+                val glow = Modifier.drawBehind {
+                    val radius = size.minDimension * PlayerScreenDefaults.CentreGlowReach
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(colors.bg.copy(alpha = PlayerScreenDefaults.CentreGlowAlpha), Color.Transparent),
+                            center = center,
+                            radius = radius,
+                        ),
+                        radius = radius,
+                    )
+                }
+                DesktopIconButton(
+                    icon = CloudStreamIcons.SeekBackward,
+                    // No number in the name, so it is true at every Seek amount (`KMP-96`).
+                    contentDescription = stringResource(Res.string.player_hud_seek_back),
+                    onClick = { onSeekBy(-seekMillis) },
+                    tone = DesktopButtonTone.Quiet,
+                    size = PlayerScreenDefaults.CentreSkipSize,
+                    modifier = glow,
+                    iconSize = CloudStreamIconSize.Large,
+                )
+                DesktopIconButton(
+                    icon = if (status.playing) CloudStreamIcons.Pause else CloudStreamIcons.Play,
+                    contentDescription = stringResource(if (status.playing) Res.string.pause else Res.string.resume),
+                    onClick = onTogglePause,
+                    tone = DesktopButtonTone.Quiet,
+                    size = PlayerScreenDefaults.CentrePlaySize,
+                    modifier = glow,
+                    iconSize = CloudStreamIconSize.ExtraLarge,
+                )
+                DesktopIconButton(
+                    icon = CloudStreamIcons.SeekForward,
+                    contentDescription = stringResource(Res.string.player_hud_seek_forward),
+                    onClick = { onSeekBy(seekMillis) },
+                    tone = DesktopButtonTone.Quiet,
+                    size = PlayerScreenDefaults.CentreSkipSize,
+                    modifier = glow,
+                    iconSize = CloudStreamIconSize.Large,
+                )
+            }
+        }
         // `KMP-91`: beside a panel at the smallest window the controls are 392 wide, and a fixed volume rule would
         // leave the seek rule none. Below this the rule gives way; the speaker still mutes and the arrow keys still set it.
         val controlsWidth = minOf(maxWidth - DesktopDimens.WindowMargin * 2, PlayerScreenDefaults.ControlsMaxWidth)
@@ -802,25 +873,6 @@ internal fun Hud(
                         style = CloudStreamTheme.typography.body.copy(color = colors.ink2),
                     )
                     else -> {
-                        DesktopIconButton(
-                            icon = CloudStreamIcons.SeekBackward,
-                            // No number in the name, so it is true at every Seek amount (`KMP-96`).
-                            contentDescription = stringResource(Res.string.player_hud_seek_back),
-                            onClick = { onSeekBy(-seekMillis) },
-                            tone = DesktopButtonTone.Quiet,
-                        )
-                        DesktopIconButton(
-                            icon = if (status.playing) CloudStreamIcons.Pause else CloudStreamIcons.Play,
-                            contentDescription = stringResource(if (status.playing) Res.string.pause else Res.string.resume),
-                            onClick = onTogglePause,
-                            tone = DesktopButtonTone.Primary,
-                        )
-                        DesktopIconButton(
-                            icon = CloudStreamIcons.SeekForward,
-                            contentDescription = stringResource(Res.string.player_hud_seek_forward),
-                            onClick = { onSeekBy(seekMillis) },
-                            tone = DesktopButtonTone.Quiet,
-                        )
                         SeekTrack(status, onSeekTo, Modifier.weight(1f))
                         volumeControl(volumeRule)
                     }
@@ -993,6 +1045,13 @@ internal object PlayerScreenDefaults {
     /** The controls' 8 + 36 + 8 + 40 + 8, their 24 margin, and 8 clear of them. */
     val HudBottomInset: Dp = 132.dp
     val TransportHeight: Dp = 36.dp
+    /** `KMP-135`: the centre's play target, its seek targets, and the room between them. */
+    val CentrePlaySize: Dp = 88.dp
+    val CentreSkipSize: Dp = 64.dp
+    val CentreGap: Dp = 96.dp
+    /** The glow behind each: how far it reaches, as a share of the button's side, and how dark it starts. */
+    const val CentreGlowReach = 0.75f
+    const val CentreGlowAlpha = 0.6f
     /** Two lines, on the 4dp step. */
     val SelectorHeight: Dp = 40.dp
     /** `DS-23` M4 to M7's 4×24 marker, at a chosen row's left edge. Its width is a stroke on its own axis. */
