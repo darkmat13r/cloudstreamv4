@@ -27,6 +27,8 @@ import com.lagradost.cloudstream4.core.strings.resolve
 import com.lagradost.cloudstream4.core.theme.CloudStreamTheme
 import com.lagradost.cloudstream4.feature.detail.StreamLink
 import com.lagradost.cloudstream4.feature.detail.bestFirst
+import com.lagradost.cloudstream4.feature.detail.isSameStream
+import com.lagradost.cloudstream4.feature.detail.playerSourceList
 import com.lagradost.cloudstream4.feature.player.RowVerb
 import org.jetbrains.compose.resources.stringResource
 
@@ -47,7 +49,7 @@ internal class PlayerSources(
     val resumeAtMillis: Long = 0L,
     private val onSelect: (StreamLink) -> Unit,
 ) {
-    val links: List<StreamLink> = (if (links.any { it.isSameStream(current) }) links else listOf(current) + links).bestFirst()
+    val links: List<StreamLink> = playerSourceList(links, current)
 
     fun isFailed(link: StreamLink) = failed.any { it.isSameStream(link) }
 
@@ -55,9 +57,6 @@ internal class PlayerSources(
         if (!link.isSameStream(current) || isFailed(link)) onSelect(link)
     }
 }
-
-/** A later answer can carry the same stream under a new list of subtitles, so the whole link is not the test. */
-internal fun StreamLink.isSameStream(other: StreamLink) = url == other.url && audioUrl == other.audioUrl
 
 /** `Source One · 1080p`, which is how artboard 7d reads out a source and which of its rows says what. */
 internal fun StreamLink.sourceName(): String = listOfNotNull(label, qualityLabel).joinToString(" · ")

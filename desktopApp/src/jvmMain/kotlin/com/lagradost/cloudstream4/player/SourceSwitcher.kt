@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.lagradost.cloudstream4.feature.detail.StreamLink
 import com.lagradost.cloudstream4.feature.detail.StreamQueue
+import com.lagradost.cloudstream4.feature.detail.isSameStream
 
 /**
  * What the player screen decides when a stream fails or someone picks another: which link, and what the list and the
