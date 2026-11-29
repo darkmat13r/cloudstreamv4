@@ -232,11 +232,12 @@ class DesktopInteractionTest {
             )
         }
         scene.settle()
-        // A row 720 wide at most, centred, inset 16, of 36dp buttons 16 apart.
-        val y = HEIGHT - 50f
-        scene.click(Offset(174f, y))
-        scene.click(Offset(226f, y))
-        scene.click(Offset(278f, y))
+        // `KMP-135`: in the picture's middle, play 88 wide between two 64s, 96 from each.
+        val y = HEIGHT / 2f
+        val step = (88f / 2 + 96f + 64f / 2)
+        scene.click(Offset(WIDTH / 2f - step, y))
+        scene.click(Offset(WIDTH / 2f, y))
+        scene.click(Offset(WIDTH / 2f + step, y))
         scene.click(Offset(42f, 42f))
         assertEquals(listOf("by -10000", "toggle", "by 10000", "back"), calls)
         scene.close()
